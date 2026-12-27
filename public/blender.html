@@ -364,6 +364,7 @@ body.mob.gridview #rails{opacity:0;pointer-events:none;transition:opacity .4s ea
 body.mob .bio.chrome{max-width:calc(100vw - var(--pad) * 2 - 64px - var(--safe-left) - var(--safe-right))}
 body.mob:not(.lit) .gridbtn{left:auto;right:calc(var(--pad) + var(--safe-right));opacity:1;transform:none;pointer-events:auto}
 </style>
+<link rel="stylesheet" href="/blender/portfolio.css">
 </head>
 <body class="locked">
 
@@ -384,35 +385,37 @@ body.mob:not(.lit) .gridbtn{left:auto;right:calc(var(--pad) + var(--safe-right))
   <div class="rail" id="railBot"><div class="track"></div></div>
 </div>
 
-<section id="grid" aria-label="The Archive"><div class="rows" id="rows"></div></section>
+<section id="grid" aria-label="Все работы" inert>
+<div class="grid-head"><h2>3D-работы<b>.</b></h2>
+<div class="filters" aria-label="Тип работы">
+<button data-type="all" aria-pressed="true">Все <sup>10</sup></button>
+<button data-type="video" aria-pressed="false">Анимации <sup>07</sup></button>
+<button data-type="photo" aria-pressed="false">Рендеры <sup>03</sup></button>
+</div></div><div class="rows" id="rows"></div></section>
 
 <header class="chrome">
-  <a class="wordmark" href="#" aria-label="benai timur">benai timur</a>
-  <div class="navr"><a class="back" href="/" target="_top">← На главную</a></div>
+  <a class="wordmark" href="/" target="_top">benai timur</a>
+  <a class="home" href="/" target="_top">← На главную</a>
+  <a class="back" href="/#support" target="_top">Связаться <span>↗</span></a>
 </header>
-
-<aside class="bio chrome">
-  <div class="who"><b>Blender</b></div>
-  <p>3d анимации, рендеры и модели в Blender</p>
-</aside>
-
-<div class="colophon chrome">2023 — настоящее время</div>
-
-<button id="gridBtn" class="gridbtn" aria-label="Сетка работ"><b></b><b></b><b></b><b></b></button>
-
-<div class="cue chrome"><s></s><span>Крути сферу</span></div>
-
-<div id="lit" role="dialog" aria-modal="true" aria-labelledby="litTitle">
+<nav class="dock chrome" aria-label="Вид галереи">
+ <button id="sphereBtn" aria-pressed="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg><span>Сфера</span></button>
+ <button id="gridBtn" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>Сетка</button>
+</nav>
+<div class="hint chrome">Потяни, чтобы вращать</div>
+<a class="cases-link chrome" href="/cases" target="_top">Все кейсы ↗</a>
+<div id="lit" inert role="dialog" aria-modal="true" aria-labelledby="litTitle">
   <div class="scrim" data-close></div>
+  <button class="close" data-close aria-label="Закрыть">×</button>
   <div class="plate" id="plate">
     <div class="shot">
       <img id="litImg" alt="">
       <video id="litVid" playsinline controls loop></video>
-      <button class="close" data-close>Закрыть</button>
+
     </div>
     <div class="meta">
       <div><h2 id="litTitle"></h2><p class="where" id="litWhere"></p></div>
-      <p class="note" id="litNote"></p>
+      <div class="pager"><button id="prev" aria-label="Предыдущая работа">←</button><span id="position" aria-live="polite"></span><button id="next" aria-label="Следующая работа">→</button></div>
     </div>
   </div>
 </div>
@@ -441,14 +444,14 @@ body.mob:not(.lit) .gridbtn{left:auto;right:calc(var(--pad) + var(--safe-right))
      Если работ меньше MIN_SLOTS, они автоматически повторяются по сфере. */
   var ITEMS=[
     {type:'photo', src:'/blender/render1.jpg', title:'Рендер 01', place:'Blender · рендер', note:'Ночная заправка'},
-    {type:'video', src:'/blender/anim1.MOV', title:'Анимация 01', place:'Blender · анимация', note:'1 Анимация'},
-    {type:'video', src:'/blender/anim2.MOV', title:'Анимация 02', place:'Blender · анимация', note:'2 Анимация'},
-    {type:'video', src:'/blender/anim3.MOV', title:'Анимация 03', place:'Blender · анимация', note:'3 Анимация'},
-    {type:'video', src:'/blender/anim4.MOV', title:'Анимация 04', place:'Blender · анимация', note:'Заброшенная дорога'},
-    {type:'video', src:'/blender/anim5.MOV', title:'Анимация 05', place:'Blender · анимация', note:'Гараж'},
-    {type:'video', src:'/blender/anim6.MP4', title:'Анимация 06', place:'Blender · анимация', note:'Рабочее место'},
+    {type:'video', src:'/blender/anim1.MOV', poster:'/blender/poster1.webp', title:'Анимация 01', place:'Blender · анимация', note:'Силуэт в свете'},
+    {type:'video', src:'/blender/anim2.MOV', poster:'/blender/poster2.webp', title:'Анимация 02', place:'Blender · анимация', note:'Ночная гонка'},
+    {type:'video', src:'/blender/anim3.MOV', poster:'/blender/poster3.webp', title:'Анимация 03', place:'Blender · анимация', note:'На закате'},
+    {type:'video', src:'/blender/anim4.MOV', poster:'/blender/poster4.webp', title:'Анимация 04', place:'Blender · анимация', note:'Заброшенная дорога'},
+    {type:'video', src:'/blender/anim5.MOV', poster:'/blender/poster5.webp', title:'Анимация 05', place:'Blender · анимация', note:'Гараж'},
+    {type:'video', src:'/blender/anim6.MP4', poster:'/blender/poster6.webp', title:'Анимация 06', place:'Blender · анимация', note:'Рабочее место'},
     {type:'photo', src:'/blender/render2.jpg', title:'Рендер 02', place:'Blender · рендер', note:'Комната'},
-    {type:'video', src:'/blender/anim7.mp4', title:'Анимация 07', place:'Blender · анимация', note:'Дом мечты'},
+    {type:'video', src:'/blender/anim7.mp4', poster:'/blender/poster7.webp', title:'Анимация 07', place:'Blender · анимация', note:'Дом мечты'},
     {type:'photo', src:'/blender/render3.jpg', title:'Рендер 03', place:'Blender · рендер', note:'Райский вид'}
   ];
   var MIN_SLOTS=innerWidth<=640?36:21;
@@ -463,7 +466,7 @@ body.mob:not(.lit) .gridbtn{left:auto;right:calc(var(--pad) + var(--safe-right))
 
   /* телефон/планшет: вместо сферы две бесконечные ленты */
   var MOB=matchMedia('(max-width:768px)').matches||matchMedia('(pointer:coarse)').matches;
-  if(MOB)body.classList.add('mob');
+  if(MOB){body.classList.add('mob');$('sphereBtn').querySelector('span').textContent='Лента'}
 
   /* ---------- build cards + grid ---------- */
   var cards=[], gridFigs=[];
@@ -485,6 +488,9 @@ body.mob:not(.lit) .gridbtn{left:auto;right:calc(var(--pad) + var(--safe-right))
   ITEMS.forEach(function(it,k){
     var gf=document.createElement('figure');
     gf.dataset.idx=k;
+    gf.tabIndex=0;
+    gf.setAttribute('role','button');
+    it.title=it.note||it.title;
     gf.innerHTML='<img alt="" loading="lazy"><figcaption></figcaption>'+(it.type==='video'?PLAY:'');
     gf.querySelector('img').alt=it.title||'';
     gf.querySelector('figcaption').textContent=it.title||'';
@@ -696,7 +702,7 @@ body.mob:not(.lit) .gridbtn{left:auto;right:calc(var(--pad) + var(--safe-right))
     setTimeout(reveal,14000);
   }
   $('skip').addEventListener('click',reveal);
-  startFilm();
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){film.pause();reveal()}else startFilm();
 
   function reveal(){
     if(revealing)return; revealing=true;
@@ -807,8 +813,21 @@ body.mob:not(.lit) .gridbtn{left:auto;right:calc(var(--pad) + var(--safe-right))
   function toggleGrid(force){
     var on=force===undefined?!body.classList.contains('gridview'):force;
     body.classList.toggle('gridview',on);
+    $('grid').inert=!on;
+    gridBtn.setAttribute('aria-pressed',String(on));
+    $('sphereBtn').setAttribute('aria-pressed',String(!on));
   }
-  gridBtn.addEventListener('click',function(){toggleGrid()});
+  gridBtn.addEventListener('click',function(){toggleGrid(true)});
+  $('sphereBtn').addEventListener('click',function(){toggleGrid(false)});
+  rows.addEventListener('keydown',function(e){
+    if(e.key==='Enter'||e.key===' '){e.preventDefault();e.target.click()}
+  });
+  document.querySelectorAll('[data-type]').forEach(function(btn){
+    btn.onclick=function(){
+      document.querySelectorAll('[data-type]').forEach(function(b){b.setAttribute('aria-pressed',String(btn===b))});
+      gridFigs.forEach(function(fig,i){fig.el.hidden=btn.dataset.type!=='all'&&ITEMS[i].type!==btn.dataset.type});
+    }
+  });
   rows.addEventListener('click',function(e){
     var f=e.target.closest('figure'); if(f)openItem(+f.dataset.idx,f,-1,true);
   });
@@ -818,11 +837,20 @@ body.mob:not(.lit) .gridbtn{left:auto;right:calc(var(--pad) + var(--safe-right))
   function openSlot(slot){openItem(cards[slot].item,cards[slot].el,slot,false)}
   function openItem(k,srcEl,slot,fromGrid){
     var it=ITEMS[k], myToken=++token, isV=it.type==='video';
+    var switching=shotOpen();
+    if(!switching)lastFocus=document.activeElement;
+    if(switching){litVid.pause();litVid.removeAttribute('src');litVid.load()}
     cur={k:k,slot:slot,fromGrid:fromGrid,srcEl:srcEl};
+    lit.inert=false;
+    plate.style.setProperty('--ratio',isV?'1.7778':'1.5');
+    function fit(w,h){if(w&&h&&myToken===token)plate.style.setProperty('--ratio',w/h)}
+    litVid.onloadedmetadata=function(){fit(litVid.videoWidth,litVid.videoHeight)};
+    litImg.onload=function(){fit(litImg.naturalWidth,litImg.naturalHeight)};
     shotEl.classList.toggle('isvideo',isV);
     $('litTitle').textContent=it.title||'';
     $('litWhere').textContent=it.place||'';
-    $('litNote').textContent=it.note||'';
+    var indexes=visibleItems();
+    $('position').textContent=String(indexes.indexOf(k)+1).padStart(2,'0')+' / '+String(indexes.length).padStart(2,'0');
     if(isV){
       litImg.removeAttribute('src');
       litVid.poster=it.cover||'';
@@ -830,6 +858,7 @@ body.mob:not(.lit) .gridbtn{left:auto;right:calc(var(--pad) + var(--safe-right))
       litVid.muted=false;
       var pr=litVid.play();
       if(pr&&pr.catch)pr.catch(function(){
+        if(token!==myToken)return;
         litVid.muted=true;
         var q=litVid.play(); if(q&&q.catch)q.catch(function(){});
       });
@@ -840,6 +869,7 @@ body.mob:not(.lit) .gridbtn{left:auto;right:calc(var(--pad) + var(--safe-right))
       im.src=it.src;
     }
     focused=slot;
+    if(switching)return;
     doc.style.overflow='hidden';
     var r=srcEl.getBoundingClientRect();
     plate.style.transition='none';
@@ -853,6 +883,7 @@ body.mob:not(.lit) .gridbtn{left:auto;right:calc(var(--pad) + var(--safe-right))
     void plate.offsetWidth;
     plate.style.transition=''; plate.style.transform=''; plate.style.opacity='';
     body.classList.add('lit');
+    document.querySelector('.close').focus({preventScroll:true});
   }
   function closeShot(){
     if(!shotOpen()||!cur)return;
@@ -866,6 +897,8 @@ body.mob:not(.lit) .gridbtn{left:auto;right:calc(var(--pad) + var(--safe-right))
     var dx=(r.left+r.width/2)-(pr.left+pr.width/2);
     var dy=(r.top+r.height/2)-(pr.top+pr.height/2);
     body.classList.remove('lit');
+    lit.inert=true;
+    if(lastFocus)lastFocus.focus({preventScroll:true});
     plate.style.transform='translate('+dx+'px,'+dy+'px) scale('+sc+')';
     plate.style.opacity='0';
     setTimeout(function(){
@@ -882,12 +915,29 @@ body.mob:not(.lit) .gridbtn{left:auto;right:calc(var(--pad) + var(--safe-right))
     if(e.target.closest('[data-close]'))closeShot();
   });
 
-  document.querySelector('.wordmark').addEventListener('click',function(e){
-    e.preventDefault();
-    toggleGrid(false);
-    scrollTo(0,0);
+  var lastFocus;
+  function visibleItems(){
+    return ITEMS.map(function(_,i){return i}).filter(function(i){return !body.classList.contains('gridview')||!gridFigs[i].el.hidden});
+  }
+  function slide(dir){
+    if(!shotOpen())return;
+    var keys=visibleItems();
+    var k=keys[(keys.indexOf(cur.k)+dir+keys.length)%keys.length];
+    openItem(k,cur.srcEl,cur.slot,cur.fromGrid);
+  }
+  $('prev').onclick=function(){slide(-1)};
+  $('next').onclick=function(){slide(1)};
+  addEventListener('keydown',function(e){
+    if(!shotOpen())return;
+    if(e.key==='Tab'){
+      var first=lit.querySelector('.close'),last=$('next');
+      if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}
+      else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}
+    }
+    if(e.target!==litVid && (e.key==='ArrowLeft'||e.key==='ArrowRight')){
+      e.preventDefault();slide(e.key==='ArrowLeft'?-1:1)
+    }
   });
-
   addEventListener('keydown',function(e){
     if(e.key!=='Escape')return;
     if(shotOpen())closeShot();
