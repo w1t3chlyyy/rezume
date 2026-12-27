@@ -5,9 +5,14 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-import Skills from './Skills.jsx';
-import Contact from './Contact.jsx';
-import './portfolio.css';
+const services = [
+  { number: '01', description: 'лендинги, логотипы,\nбаннеры, соцсети' },
+  { number: '02', description: '3D анимации, модели,\nгеймдев' },
+  { number: '03', description: 'приложения, сайты,\nботы' },
+];
+
+const experienceVideoUrl =
+  'https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260702_135039_b04d00db-6ee2-4e2a-a7f5-b2dfd3d24fd2.mp4';
 
 const archiveCards = [
   {
@@ -36,9 +41,330 @@ const archiveCards = [
   },
 ];
 
+function ArchiveCard({
+  title,
+  date,
+  href,
+  imageSrc,
+  index,
+  isVisible,
+}: {
+  title: string;
+  date: string;
+  href: string;
+  imageSrc: string;
+  index: number;
+  isVisible: boolean;
+}) {
+  return (
+    <a
+      className={`archive-card archive-card-${index + 1}${isVisible ? ' is-visible' : ''}`}
+      style={{ '--card-order': index } as React.CSSProperties}
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={`${title}, ${date}`}
+    >
+      {imageSrc ? (
+        <img
+          className="archive-art-image"
+          src={imageSrc}
+          alt=""
+          loading="lazy"
+          decoding="async"
+        />
+      ) : (
+        <div className="archive-art" aria-hidden="true">
+          <div className="archive-art-disc">
+            <div className="archive-art-center">
+              <svg viewBox="0 0 48 48" fill="none">
+                <rect x="9" y="10" width="30" height="27" rx="6" />
+                <circle cx="18" cy="19" r="3.5" />
+                <path d="M11 32l8-8 6 5 6-7 6 5" />
+              </svg>
+            </div>
+          </div>
+        </div>
+      )}
+      <div className="archive-card-caption">
+        <span>{title}</span>
+        <time>{date}</time>
+      </div>
+    </a>
+  );
+}
+
+function ServiceNumber({ number }: { number: string }) {
+  const numberRef = useRef<HTMLSpanElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const container = numberRef.current;
+    const canvas = canvasRef.current;
+    if (!container || !canvas) return;
+
+    let active = true;
+    let frame = 0;
+    const drawNumber = () => {
+      if (!active) return;
+      const rect = container.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+
+      const scale = Math.min(window.devicePixelRatio || 1, 2);
+      const width = Math.ceil(rect.width * scale);
+      const height = Math.ceil(rect.height * scale);
+      canvas.width = width;
+      canvas.height = height;
+
+      const mask = document.createElement('canvas');
+      mask.width = width;
+      mask.height = height;
+      const maskContext = mask.getContext('2d', { willReadFrequently: true });
+      const context = canvas.getContext('2d');
+      if (!maskContext || !context) return;
+
+      const style = getComputedStyle(container);
+      const fontSize = parseFloat(style.fontSize);
+      const font = `${style.fontWeight} ${fontSize}px ${style.fontFamily}`;
+      maskContext.scale(scale, scale);
+      maskContext.font = font;
+      maskContext.textBaseline = 'alphabetic';
+      maskContext.fillStyle = '#fff';
+
+      const metrics = maskContext.measureText(number);
+      const ascent = metrics.actualBoundingBoxAscent;
+      const descent = metrics.actualBoundingBoxDescent;
+      const baseline = (rect.height - ascent - descent) / 2 + ascent;
+      // на телефоне пункты выровнены по центру — центрируем и точечную цифру
+      const centered = style.textAlign === 'center';
+      const originX = centered
+        ? (rect.width - (metrics.actualBoundingBoxLeft + metrics.actualBoundingBoxRight)) / 2 +
+          metrics.actualBoundingBoxLeft
+        : 0;
+      maskContext.fillText(number, originX, baseline);
+      const pixels = maskContext.getImageData(0, 0, width, height).data;
+
+      context.clearRect(0, 0, width, height);
+      context.fillStyle = '#fff';
+      const radius = Math.max(1, fontSize * 0.0065 * scale);
+      const spacing = Math.max(4, fontSize * 0.024 * scale);
+      const edgeSamples = 24;
+
+      for (let y = spacing / 2; y < height; y += spacing) {
+        for (let x = spacing / 2; x < width; x += spacing) {
+          let fullyInside = true;
+          for (let i = 0; i < edgeSamples; i += 1) {
+            const angle = (i / edgeSamples) * Math.PI * 2;
+            const sampleX = Math.round(x + Math.cos(angle) * radius);
+            const sampleY = Math.round(y + Math.sin(angle) * radius);
+            if (
+              sampleX < 0 ||
+              sampleY < 0 ||
+              sampleX >= width ||
+              sampleY >= height ||
+              pixels[(sampleY * width + sampleX) * 4 + 3] < 160
+            ) {
+              fullyInside = false;
+              break;
+            }
+          }
+
+          if (fullyInside) {
+            context.beginPath();
+            context.arc(x, y, radius, 0, Math.PI * 2);
+            context.fill();
+          }
+        }
+      }
+    };
+
+    const resizeObserver = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(drawNumber);
+    });
+    resizeObserver.observe(container);
+
+    // Шрифт Unbounded может ещё не быть загружен к первому рисованию
+    // (особенно на мобильной сети) — явно ждём именно его, а потом перерисовываем.
+    const style = getComputedStyle(container);
+    const fontReady = document.fonts
+      .load(`${style.fontWeight} 100px ${style.fontFamily}`, number)
+      .catch(() => undefined);
+    void Promise.all([fontReady, document.fonts.ready]).then(() => {
+      if (active) drawNumber();
+    });
+    drawNumber();
+
+    return () => {
+      active = false;
+      cancelAnimationFrame(frame);
+      resizeObserver.disconnect();
+    };
+  }, [number]);
+
+  return (
+    <span ref={numberRef} className="service-number" aria-hidden="true">
+      <canvas ref={canvasRef} className="service-number-dots" aria-hidden="true" />
+    </span>
+  );
+}
+
+function ServiceItem({
+  number,
+  description,
+  index,
+}: {
+  number: string;
+  description: string;
+  index: number;
+}) {
+  const itemRef = useRef<HTMLElement>(null);
+  const [isVisible, setIsVisible] = useState(false);
+  const [typedText, setTypedText] = useState('');
+  const [isTyping, setIsTyping] = useState(false);
+
+  // Каждый пункт сам следит за появлением: на телефоне пункты идут столбиком,
+  // и печать должна начинаться, когда пункт реально попал в экран.
+  useEffect(() => {
+    const item = itemRef.current;
+    if (!item) return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        setIsVisible(true);
+        observer.disconnect();
+      },
+      { threshold: 0.3, rootMargin: '0px 0px -8% 0px' },
+    );
+
+    observer.observe(item);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!isVisible) return;
+
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setTypedText(description);
+      setIsTyping(false);
+      return;
+    }
+
+    setTypedText('');
+    setIsTyping(false);
+    let characterIndex = 0;
+    let typeTimer = 0;
+
+    // На десктопе три пункта в одной строке печатаются по очереди,
+    // на телефоне каждый стартует сам, когда до него доскроллили.
+    const isDesktop = window.matchMedia('(min-width: 768px)').matches;
+    const typingInterval = 17;
+    const sequenceDelay = isDesktop
+      ? services
+          .slice(0, index)
+          .reduce(
+            (delay, service) => delay + service.description.length * typingInterval + 175,
+            300,
+          )
+      : 125;
+
+    const startTimer = window.setTimeout(() => {
+      setIsTyping(true);
+      const typeNextCharacter = () => {
+        characterIndex += 1;
+        setTypedText(description.slice(0, characterIndex));
+        if (characterIndex < description.length) {
+          typeTimer = window.setTimeout(typeNextCharacter, typingInterval);
+        } else {
+          setIsTyping(false);
+        }
+      };
+      typeNextCharacter();
+    }, sequenceDelay);
+
+    return () => {
+      window.clearTimeout(startTimer);
+      window.clearTimeout(typeTimer);
+    };
+  }, [description, index, isVisible]);
+
+  return (
+    <article
+      ref={itemRef}
+      className={`service-item${isVisible ? ' is-visible' : ''}`}
+      style={{ '--item-order': index } as React.CSSProperties}
+      aria-label={`${number}: ${description.replace('\n', ' ')}`}
+    >
+      <ServiceNumber number={number} />
+      <p className="service-description" aria-hidden="true">
+        <span className="service-description-ghost">{description}</span>
+        <span className="service-description-typed">
+          {typedText}
+          {isTyping && <span className="service-caret" />}
+          <span className="service-description-rest">
+            {description.slice(typedText.length)}
+          </span>
+        </span>
+      </p>
+    </article>
+  );
+}
+
 export default function App() {
+  const archiveRef = useRef<HTMLElement>(null);
+  const galleryRef = useRef<HTMLDivElement>(null);
+  const [archiveVisible, setArchiveVisible] = useState(false);
+  const [activeCard, setActiveCard] = useState(0);
   const navRef = useRef<HTMLElement>(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const experienceVideoRef = useRef<HTMLVideoElement>(null);
+
+  useEffect(() => {
+    const section = archiveRef.current;
+    if (!section) return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        setArchiveVisible(true);
+        observer.disconnect();
+      },
+      { threshold: 0.15 },
+    );
+
+    observer.observe(section);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const video = experienceVideoRef.current;
+    const section = video?.closest<HTMLElement>('.exp');
+    if (!video || !section) return;
+
+    const startLoading = () => {
+      video.src = experienceVideoUrl;
+      video.load();
+    };
+
+    if (!('IntersectionObserver' in window)) {
+      startLoading();
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        startLoading();
+        observer.disconnect();
+      },
+      { rootMargin: '600px 0px' },
+    );
+
+    observer.observe(section);
+    return () => observer.disconnect();
+  }, []);
+
   // Мобильное меню: закрытие по Escape, тапу мимо меню и при смене ширины экрана
   useEffect(() => {
     if (!isMobileMenuOpen) return;
@@ -65,6 +391,27 @@ export default function App() {
       window.removeEventListener('resize', onResize);
     };
   }, [isMobileMenuOpen]);
+
+  // Индикатор свайпа галереи кейсов (на телефоне галерея — горизонтальная лента)
+  const handleGalleryScroll = () => {
+    const gallery = galleryRef.current;
+    const firstCard = gallery?.firstElementChild as HTMLElement | null;
+    if (!gallery || !firstCard) return;
+
+    const lastIndex = archiveCards.length - 1;
+    const atEnd =
+      gallery.scrollLeft + gallery.clientWidth >= gallery.scrollWidth - 4;
+    if (atEnd) {
+      setActiveCard(lastIndex);
+      return;
+    }
+
+    const gap = parseFloat(getComputedStyle(gallery).columnGap) || 0;
+    const step = firstCard.offsetWidth + gap;
+    setActiveCard(
+      Math.min(lastIndex, Math.max(0, Math.round(gallery.scrollLeft / step))),
+    );
+  };
 
   if (window.location.pathname === '/blender') {
     return <BlenderRedirect />;
@@ -219,39 +566,149 @@ export default function App() {
         </div>
       </section>
 
+      <section id="platform" className="services-section" aria-label="Скиллы">
+        <div className="services-grid">
+          {services.map((service, index) => (
+            <ServiceItem key={service.number} {...service} index={index} />
+          ))}
+        </div>
+      </section>
 
-      <div className="portfolio">
-        <Skills />
-        <section id="solutions" className="videos-section">
-          <h2>Дело моих рук</h2>
-          <div className="track">
-            {archiveCards.map(v => <article className="video-card" key={v.href}>
-              <a href={v.href} target="_blank" rel="noreferrer">
-                <span className="thumbnail"><img loading="lazy" src={v.imageSrc} alt="" /></span>
-                <p>{v.title} <span>↗</span></p>
-                <small>{v.date}</small>
+      <section
+        ref={archiveRef}
+        id="solutions"
+        className={`archive-section${archiveVisible ? ' is-visible' : ''}`}
+        aria-labelledby="archive-heading"
+      >
+        <div className="archive-intro">
+          <h2 id="archive-heading">
+            <span className="archive-heading-highlight">Дело моих</span>
+            <br />
+            рук
+          </h2>
+          <div className="archive-copy">
+            <p>
+              Каждый кейс - это история о том, как идея превращается в готовый продукт, а усилия в измеримый результат для заказчика или команды.
+            </p>
+            <div className="archive-actions">
+              <a
+                className="archive-button archive-button-primary"
+                href="https://t.me/HustlifyCasesBot"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Все кейсы <span aria-hidden="true">↗</span>
               </a>
-            </article>)}
+              <a
+                className="archive-button archive-button-secondary"
+                href="/blender"
+              >
+                3D Портфолио <span aria-hidden="true">↗</span>
+              </a>
+            </div>
           </div>
-          <div className="actions">
-            <a href="https://t.me/HustlifyCasesBot" target="_blank" rel="noreferrer">Все кейсы ↗</a>
-            <a href="/blender">3D-портфолио ↗</a>
+        </div>
+
+        <div
+          ref={galleryRef}
+          className="archive-gallery"
+          id="case-gallery"
+          onScroll={handleGalleryScroll}
+        >
+          {archiveCards.map((card, index) => (
+            <ArchiveCard
+              key={card.title}
+              {...card}
+              index={index}
+              isVisible={archiveVisible}
+            />
+          ))}
+        </div>
+
+        <div className="archive-dots" aria-hidden="true">
+          {archiveCards.map((card, index) => (
+            <span
+              key={card.title}
+              className={index === activeCard ? 'is-active' : undefined}
+            />
+          ))}
+        </div>
+      </section>
+
+      <section id="experience" className="exp" aria-labelledby="experience-heading">
+        <h2 id="experience-heading" className="sr-only">ОПЫТ</h2>
+
+        <div className="exp-stage">
+          <video
+            ref={experienceVideoRef}
+            className="exp-video"
+            autoPlay
+            loop
+            muted
+            playsInline
+            disablePictureInPicture
+            preload="none"
+            aria-hidden="true"
+          />
+
+          <svg className="exp-heading" viewBox="0 0 1000 300" aria-hidden="true">
+            <text
+              x="0"
+              y="240"
+              textLength="1000"
+              lengthAdjust="spacingAndGlyphs"
+            >
+              ОПЫТ
+            </text>
+          </svg>
+
+          <div className="exp-topline">
+            <p>3D &amp; Digital Designer &amp;<br />Frontend Developer</p>
+            <p>Pet Projects &amp; Freelance<br />2023 - Настоящее время</p>
           </div>
-        </section>
-        <section id="experience" className="socials">
-          <div className="section-title"><h2>Опыт</h2><p>С 2023 года по настоящее время</p></div>
-          <article className="social-card">
-            <div className="card-header"><h3>Фриланс</h3><span>01</span></div>
-            <p>Проектирую веб-интерфейсы, собираю лендинги, создаю логотипы и графику для соцсетей.</p>
-          </article>
-          <article className="social-card">
-            <div className="card-header"><h3>Личные проекты</h3><span>02</span></div>
-            <p>Разрабатываю приложения и ботов, моделирую объекты для игр и создаю 3D-анимации.</p>
-          </article>
-          <img src="/experience-tools.png" loading="lazy" alt="Claude, Bolt, Spline, Figma, Blender, Lightroom, GitHub, Vercel и VS Code" />
-        </section>
-        <Contact />
-      </div>
+
+          <div className="exp-descriptions">
+            <p>UI &amp; UX: Дизайн сайтов и{' '}<br className="exp-br" />веб интерфейсов</p>
+            <p>3D: GameDev &amp; Анимации</p>
+            <p>Dev: Сборка рабочих{' '}<br className="exp-br" />сайтов/ботов/приложений</p>
+          </div>
+
+          <div className="exp-tools" aria-label="Инструменты и технологии">
+            <img
+              src="/experience-tools.png"
+              alt="Claude, Bolt, Spline, Figma, Blender, Lightroom, GitHub, Vercel и Visual Studio Code"
+              loading="lazy"
+              decoding="async"
+            />
+          </div>
+        </div>
+      </section>
+
+      <section
+        id="support"
+        className="connect-section"
+        aria-labelledby="support-heading"
+      >
+        <div className="connect-actions">
+          <a
+            className="connect-action connect-action-primary"
+            href="https://t.me/w1t3chlyyy"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Telegram
+          </a>
+          <a className="connect-action" href="tel:+79944821648">
+            Позвонить
+          </a>
+          <a className="connect-action" href="mailto:w1t3chlyyy@gmail.com">
+            Почта
+          </a>
+        </div>
+        <h2 id="support-heading" className="connect-heading">
+          СЛОВИМ КОННЕКТ?
+        </h2>
+      </section>
     </>
   );
 }
