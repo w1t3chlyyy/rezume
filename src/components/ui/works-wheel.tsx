@@ -191,8 +191,11 @@ export function WorksWheel({
     [count],
   );
   const step = React.useCallback(
-    (direction: number) => to(Math.round(target.current) + direction),
-    [to],
+    (direction: number) => {
+      const next = Math.round(target.current) + direction;
+      to(next > count ? 0 : next);
+    },
+    [to, count],
   );
   React.useEffect(() => {
     if (!stage.h) return;
@@ -309,7 +312,10 @@ export function WorksWheel({
         now - lastStep >= 180 &&
         Math.abs(total) >= (now - lastStep > 350 ? 36 : WHEEL_UNITS / 2)
       ) {
-        opening = !reduced && target.current === 0 && total > 0;
+        opening =
+          !reduced &&
+          (target.current === 0 || target.current === count) &&
+          total > 0;
         step(Math.sign(total));
         lastStep = now;
         total = 0;
@@ -319,18 +325,20 @@ export function WorksWheel({
     return () => {
       stage.removeEventListener("wheel", onWheel);
     };
-  }, [step, reduced]);
+  }, [step, reduced, count]);
   const drag = React.useRef<{
     y: number;
     start: number;
     moved: boolean;
+    wrap?: boolean;
   } | null>(null);
   const current = items[active];
   function stop() {
     const d = drag.current;
     if (d?.moved) {
       const delta = target.current - d.start;
-      if (d.start === 0) {
+      if (d.wrap) to(0);
+      else if (d.start === 0) {
         to(delta > 0.12 ? 1 : 0);
       } else
         to(
@@ -382,6 +390,7 @@ export function WorksWheel({
           if (Math.abs(delta) < 7 && !d.moved) return;
           d.moved = true;
           e.currentTarget.setPointerCapture(e.pointerId);
+          d.wrap = d.start === count && delta > 42;
           to(
             d.start === 0
               ? clamp(delta / 320, 0, 0.98)
@@ -478,11 +487,7 @@ export function WorksWheel({
         >
           <ArrowUp />
         </button>
-        <button
-          aria-label="Следующий проект"
-          disabled={goal === count}
-          onClick={() => step(1)}
-        >
+        <button aria-label="Следующий проект" onClick={() => step(1)}>
           <ArrowDown />
         </button>
       </div>

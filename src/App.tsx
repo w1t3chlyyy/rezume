@@ -4,6 +4,7 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
+import Showcase from './Showcase';
 
 const services = [
   { number: '01', description: 'лендинги, логотипы,\nбаннеры, соцсети' },
@@ -13,86 +14,6 @@ const services = [
 
 const experienceVideoUrl =
   'https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260702_135039_b04d00db-6ee2-4e2a-a7f5-b2dfd3d24fd2.mp4';
-
-const archiveCards = [
-  {
-    title: 'APEX CORE · AI',
-    date: '04.08.26',
-    href: 'https://apex-core.site',
-    imageSrc: '/apex.png',
-  },
-  {
-    title: 'VERDE · CRYPTOWALLET',
-    date: '05.03.26',
-    href: 'https://t.me/VerdeWalletBot/app',
-    imageSrc: '/verde.png',
-  },
-  {
-    title: 'PICTOR · AI',
-    date: '05.07.26',
-    href: 'https://pictorai-zeta.vercel.app/',
-    imageSrc: '/pictor.png',
-  },
-  {
-    title: 'AURA · SOUND',
-    date: '06.11.25',
-    href: 'https://aura-sound-smoky.vercel.app/',
-    imageSrc: '/aura.png',
-  },
-];
-
-function ArchiveCard({
-  title,
-  date,
-  href,
-  imageSrc,
-  index,
-  isVisible,
-}: {
-  title: string;
-  date: string;
-  href: string;
-  imageSrc: string;
-  index: number;
-  isVisible: boolean;
-}) {
-  return (
-    <a
-      className={`archive-card archive-card-${index + 1}${isVisible ? ' is-visible' : ''}`}
-      style={{ '--card-order': index } as React.CSSProperties}
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label={`${title}, ${date}`}
-    >
-      {imageSrc ? (
-        <img
-          className="archive-art-image"
-          src={imageSrc}
-          alt=""
-          loading="lazy"
-          decoding="async"
-        />
-      ) : (
-        <div className="archive-art" aria-hidden="true">
-          <div className="archive-art-disc">
-            <div className="archive-art-center">
-              <svg viewBox="0 0 48 48" fill="none">
-                <rect x="9" y="10" width="30" height="27" rx="6" />
-                <circle cx="18" cy="19" r="3.5" />
-                <path d="M11 32l8-8 6 5 6-7 6 5" />
-              </svg>
-            </div>
-          </div>
-        </div>
-      )}
-      <div className="archive-card-caption">
-        <span>{title}</span>
-        <time>{date}</time>
-      </div>
-    </a>
-  );
-}
 
 function ServiceNumber({ number }: { number: string }) {
   const numberRef = useRef<HTMLSpanElement>(null);
@@ -312,30 +233,10 @@ function ServiceItem({
 }
 
 export default function App() {
-  const archiveRef = useRef<HTMLElement>(null);
-  const galleryRef = useRef<HTMLDivElement>(null);
-  const [archiveVisible, setArchiveVisible] = useState(false);
-  const [activeCard, setActiveCard] = useState(0);
   const navRef = useRef<HTMLElement>(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const experienceVideoRef = useRef<HTMLVideoElement>(null);
 
-  useEffect(() => {
-    const section = archiveRef.current;
-    if (!section) return;
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting) return;
-        setArchiveVisible(true);
-        observer.disconnect();
-      },
-      { threshold: 0.15 },
-    );
-
-    observer.observe(section);
-    return () => observer.disconnect();
-  }, []);
 
   useEffect(() => {
     const video = experienceVideoRef.current;
@@ -391,27 +292,6 @@ export default function App() {
       window.removeEventListener('resize', onResize);
     };
   }, [isMobileMenuOpen]);
-
-  // Индикатор свайпа галереи кейсов (на телефоне галерея — горизонтальная лента)
-  const handleGalleryScroll = () => {
-    const gallery = galleryRef.current;
-    const firstCard = gallery?.firstElementChild as HTMLElement | null;
-    if (!gallery || !firstCard) return;
-
-    const lastIndex = archiveCards.length - 1;
-    const atEnd =
-      gallery.scrollLeft + gallery.clientWidth >= gallery.scrollWidth - 4;
-    if (atEnd) {
-      setActiveCard(lastIndex);
-      return;
-    }
-
-    const gap = parseFloat(getComputedStyle(gallery).columnGap) || 0;
-    const step = firstCard.offsetWidth + gap;
-    setActiveCard(
-      Math.min(lastIndex, Math.max(0, Math.round(gallery.scrollLeft / step))),
-    );
-  };
 
   if (window.location.pathname === '/blender') {
     return <BlenderRedirect />;
@@ -573,65 +453,7 @@ export default function App() {
           ))}
         </div>
       </section>
-
-      <section
-        ref={archiveRef}
-        id="solutions"
-        className={`archive-section${archiveVisible ? ' is-visible' : ''}`}
-        aria-labelledby="archive-heading"
-      >
-        <div className="archive-intro">
-          <h2 id="archive-heading">
-            <span className="archive-heading-highlight">Дело моих</span>
-            <br />
-            рук
-          </h2>
-          <div className="archive-copy">
-            <p>
-              Каждый кейс - это история о том, как идея превращается в готовый продукт, а усилия в измеримый результат для заказчика или команды.
-            </p>
-            <div className="archive-actions">
-              <a
-                className="archive-button archive-button-primary"
-                href="/cases"
-              >
-                Все кейсы <span aria-hidden="true">↗</span>
-              </a>
-              <a
-                className="archive-button archive-button-secondary"
-                href="/blender"
-              >
-                3D Портфолио <span aria-hidden="true">↗</span>
-              </a>
-            </div>
-          </div>
-        </div>
-
-        <div
-          ref={galleryRef}
-          className="archive-gallery"
-          id="case-gallery"
-          onScroll={handleGalleryScroll}
-        >
-          {archiveCards.map((card, index) => (
-            <ArchiveCard
-              key={card.title}
-              {...card}
-              index={index}
-              isVisible={archiveVisible}
-            />
-          ))}
-        </div>
-
-        <div className="archive-dots" aria-hidden="true">
-          {archiveCards.map((card, index) => (
-            <span
-              key={card.title}
-              className={index === activeCard ? 'is-active' : undefined}
-            />
-          ))}
-        </div>
-      </section>
+      <Showcase />
 
       <section id="experience" className="exp" aria-labelledby="experience-heading">
         <h2 id="experience-heading" className="sr-only">ОПЫТ</h2>
