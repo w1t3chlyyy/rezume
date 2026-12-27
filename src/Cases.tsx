@@ -1,5 +1,7 @@
-import { useState, useEffect } from "react";
-import { ArrowUpRight, ArrowLeft, ArrowRight, Search, X } from "lucide-react";
+import { WorksWheel } from "./components/ui/works-wheel";
+import edits from "./caseCopy.json";
+import { useState, useEffect, useRef } from "react";
+import { ArrowUpRight, ArrowLeft, ArrowRight, X } from "lucide-react";
 import "./cases.css";
 
 type Project = {
@@ -27,125 +29,120 @@ function external(raw: string | null) {
     return;
   }
 }
-function Cover({
-  item,
-  priority = false,
-}: {
-  item: Project;
-  priority?: boolean;
-}) {
-  const [broken, setBroken] = useState(false);
-  const src = item.cover_image || item.images[0];
-  return (
-    <div className="folio-cover">
-      {src && !broken ? (
-        <img
-          src={src}
-          alt=""
-          loading={priority ? "eager" : "lazy"}
-          onError={() => setBroken(true)}
-        />
-      ) : (
-        <strong>{item.title}</strong>
-      )}
-      <span>
-        <ArrowUpRight />
-      </span>
-    </div>
-  );
-}
-function Cards({ items }: { items: Project[] }) {
-  return (
-    <div className="folio-grid">
-      {items.map((p, i) => (
-        <a key={p.slug} href={path(p)}>
-          <Cover item={p} priority={i < 2} />
-          <div className="folio-caption">
-            <h3>{p.title}</h3>
-            <p>{p.subtitle || p.tags.join(" · ")}</p>
-          </div>
-        </a>
-      ))}
-    </div>
-  );
-}
+
 function Index({ items }: { items: Project[] }) {
-  const [query, setQuery] = useState("");
-  const current = items.filter((p) => p.working);
-  const done = items.filter((p) => !p.working);
-  const results = done.filter((p) =>
-    [p.title, p.subtitle, ...p.tags]
-      .join(" ")
-      .toLowerCase()
-      .includes(query.trim().toLowerCase()),
-  );
+  if (!items.length) return <p>Проектов пока нет.</p>;
   return (
-    <>
-      <header className="folio-title">
-        <h1>
-          проекты<span>.</span>
-        </h1>
-        <sup>({label(items.length)})</sup>
-      </header>
-      {current.length > 0 && (
-        <section className="folio-current">
-          <h2>
-            <i />В работе <small>{label(current.length)}</small>
-          </h2>
-          <Cards items={current} />
-        </section>
-      )}
-      <section>
-        <div className="folio-toolbar">
-          <h2>
-            Все кейсы <small>{label(results.length)}</small>
-          </h2>
-          <label>
-            <Search size={18} />
-            <input
-              aria-label="Поиск по кейсам"
-              placeholder="Найти кейс"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
+    <WorksWheel
+      items={items.map((p) => ({
+        title: p.title,
+        image: p.cover_image || "",
+        href: path(p),
+        working: p.working,
+      }))}
+    />
+  );
+}
+
+function Gallery({ item }: { item: Project }) {
+  const pictures = [
+    ...new Set(
+      item.images.filter(
+        (src) => src !== item.cover_image && /^https?:\/\//i.test(src),
+      ),
+    ),
+  ];
+  const dialog = useRef<HTMLDialogElement>(null);
+  const start = useRef(0);
+  const [i, set] = useState(0);
+  if (!pictures.length) return null;
+  const move = (by: number) =>
+    set((n) => (n + by + pictures.length) % pictures.length);
+  return (
+    <section className="design">
+      <h2>
+        Дизайн <small>{label(pictures.length)}</small>
+      </h2>
+      <div className="shots">
+        {pictures.map((src, n) => (
+          <button
+            key={src}
+            onClick={() => {
+              set(n);
+              dialog.current?.showModal();
+            }}
+          >
+            <img
+              src={src}
+              alt={item.title + " — макет " + (n + 1)}
+              loading={n < 2 ? "eager" : "lazy"}
             />
-            {query && (
-              <button aria-label="Сбросить поиск" onClick={() => setQuery("")}>
-                <X size={18} />
+            <span>
+              <ArrowUpRight />
+            </span>
+          </button>
+        ))}
+      </div>
+      <dialog
+        ref={dialog}
+        aria-label="Галерея дизайна"
+        onKeyDown={(e) => {
+          if (e.key === "ArrowRight") move(1);
+          if (e.key === "ArrowLeft") move(-1);
+        }}
+      >
+        <div className="viewer">
+          <a href={pictures[i]} target="_blank" rel="noopener noreferrer">
+            Оригинал ↗
+          </a>
+          <button aria-label="Закрыть" onClick={() => dialog.current?.close()}>
+            <X />
+          </button>
+          <img
+            src={pictures[i]}
+            alt={item.title + " — макет " + (i + 1)}
+            onTouchStart={(e) => (start.current = e.touches[0].clientX)}
+            onTouchEnd={(e) => {
+              const dx = start.current - e.changedTouches[0].clientX;
+              if (Math.abs(dx) > 50) move(Math.sign(dx));
+            }}
+          />
+          <div>
+            {pictures.length > 1 && (
+              <button aria-label="Предыдущий макет" onClick={() => move(-1)}>
+                <ArrowLeft />
               </button>
             )}
-          </label>
+            <span aria-live="polite">
+              {i + 1} / {pictures.length}
+            </span>
+            {pictures.length > 1 && (
+              <button aria-label="Следующий макет" onClick={() => move(1)}>
+                <ArrowRight />
+              </button>
+            )}
+          </div>
         </div>
-        {results.length ? (
-          <Cards items={results} />
-        ) : (
-          <p role="status">
-            {query
-              ? "По этому запросу кейсов нет."
-              : "Пока нет завершённых кейсов."}
-          </p>
-        )}
-      </section>
-    </>
+      </dialog>
+    </section>
   );
 }
 function Details({ item, next }: { item: Project; next: Project }) {
   const url = external(item.project_url);
-  const pictures = Array.from(
-    new Set([item.cover_image, ...item.images].filter(Boolean)),
-  );
+  // Let later Telegram edits take precedence over the original imported copy.
+  const edit = edits[item.slug as keyof typeof edits];
+  const description =
+    edit?.original === item.description ? edit.edited : item.description;
   return (
     <article className="folio-detail">
       <div className="folio-status">
-        {item.working && (
-          <>
-            <i />В работе ·{" "}
-          </>
-        )}
-        {[item.subtitle, ...item.tags].filter(Boolean).join(" / ")}
+        {[item.working ? "В работе" : "", item.subtitle, ...item.tags]
+          .filter(Boolean)
+          .join(" / ")}
       </div>
       <h1>{item.title}</h1>
       <div className="folio-about">
-        <p>{item.description.replaceAll("✅", "✦")}</p>
+        <p>{description}</p>
         {url && (
           <a
             className="folio-cta"
@@ -153,25 +150,11 @@ function Details({ item, next }: { item: Project; next: Project }) {
             target="_blank"
             rel="noopener noreferrer"
           >
-            Открыть проект <ArrowUpRight size={18} />
+            Посмотреть проект <ArrowUpRight size={18} />
           </a>
         )}
       </div>
-      {pictures.map((src, i) => (
-        <a
-          className="folio-shot"
-          key={src}
-          href={external(src!)}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <img
-            loading={i ? "lazy" : "eager"}
-            src={src!}
-            alt={item.title + " — " + (i + 1)}
-          />
-        </a>
-      ))}
+      <Gallery item={item} />
       {next !== item && (
         <a className="folio-next" href={path(next)}>
           <small>Следующий проект</small>
@@ -183,7 +166,6 @@ function Details({ item, next }: { item: Project; next: Project }) {
     </article>
   );
 }
-
 export default function Cases() {
   const [items, setItems] = useState<Project[]>();
   const [error, setError] = useState(false);
@@ -196,7 +178,7 @@ export default function Cases() {
         if (!r.ok) throw Error();
         const data = await r.json();
         if (!Array.isArray(data)) throw Error();
-        setItems(data);
+        setItems(data.sort((a, b) => Number(b.working) - Number(a.working)));
         const project = data.find((p) => p.slug === slug);
         if (project) document.title = project.title + " — Benai Timur";
       })
@@ -209,7 +191,7 @@ export default function Cases() {
   }, []);
   const index = items?.findIndex((p) => p.slug === slug) ?? -1;
   return (
-    <main className="folio">
+    <main className={slug ? "folio" : "folio folio-wheel"}>
       <nav>
         <a href="/">benai timur</a>
         <a href={slug ? "/cases" : "/#solutions"}>
@@ -236,12 +218,14 @@ export default function Cases() {
       ) : (
         <Details item={items[index]} next={items[(index + 1) % items.length]} />
       )}
-      <footer>
-        <a href="/#support">
-          Словим коннект? <ArrowUpRight />
-        </a>
-        <a href="#">Наверх ↑</a>
-      </footer>
+      {slug && (
+        <footer>
+          <a href="/#support">
+            Словим коннект? <ArrowUpRight />
+          </a>
+          <a href="#">Наверх ↑</a>
+        </footer>
+      )}
     </main>
   );
 }

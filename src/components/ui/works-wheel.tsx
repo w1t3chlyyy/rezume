@@ -1,0 +1,411 @@
+"use client";
+
+// A portfolio index built as a wheel you turn.
+//
+// At rest the work sits in a ring around a title, each card tangent to the
+// circle. The first notch of scroll blows the ring open into a vertical drum:
+// the card at the front lies flat and full size, the ones above and below
+// rotate away into hard perspective and run off the top and bottom of the
+// frame. Keep turning and the drum carries the next piece round to the front.
+//
+// The whole thing is one number - `turn` - read by a single rAF pass that writes
+// transforms straight to the DOM. 0 is the ring, 1 is the drum with item 0 at
+// the front, and every whole number after that is one more item turned past.
+import * as React from "react";
+
+import {
+  ArrowUpRight,
+  ArrowUp,
+  ArrowDown,
+  RotateCcw,
+  List,
+  X,
+} from "lucide-react";
+
+export interface WorksWheelItem {
+  /** Project name. Shown beside the front card and in the index. */
+  title: string;
+  /** Cover art. Any src an <img> takes. */
+  image: string;
+  working?: boolean;
+  /** Where the card links to. Omit for a wheel that only browses. */
+  href?: string;
+}
+
+export interface WorksWheelProps extends Omit<
+  React.ComponentPropsWithoutRef<"section">,
+  "children"
+> {
+  items: WorksWheelItem[];
+  /** Sits in the middle of the ring. @default undefined */
+  label?: string;
+  /** Label on the card's hover affordance. Omit to drop it. @default undefined */
+  action?: string;
+}
+
+/* Geometry. The card is measured against the stage; everything else is measured
+   against the card, so a narrow stage - where the card is capped by width, not
+   height - scales the whole wheel down with it instead of leaving a small card
+   swinging on a huge drum. The three that matter are tuned together: STEP
+   against DRUM sets how hard the neighbours rotate away, and DRUM against LENS
+   decides whether they land inside the frame or run off it. */
+const CARD_H = 0.38; // front card height, of the stage
+const CARD_MAX_W = 0.34; // ... but never wider than this much of the stage
+const CARD_RATIO = 1.18; // card width / height
+const STEP = 40; // degrees between cards on the drum
+const DRUM = 2.22; // drum radius, in card heights - and everything below likewise
+const LENS = 2.7; // perspective distance
+// ring radius
+/* The drum alone hangs the work on a plumb line. It isn't one: the strip curves
+   away round an arc whose centre sits off to the LEFT, so the piece at the front
+   is at the arc's near point - dead centre - and its neighbours have already
+   swung back left as well as up and down. BOW is that arc's radius; nothing else
+   makes the difference between a stack of cards and a wheel seen side on. */
+const BOW = 1.82;
+
+/** Items either side of the front still worth drawing. Past this a card is
+    edge-on, and further round it would stack up on the vanishing point. */
+const CULL = 1.6;
+
+/** How much of a wheel-notch or a dragged pixel counts as one item. */
+const WHEEL_UNITS = 360;
+const DRAG_UNITS = 195;
+/** Quiet time after the last wheel event before the wheel settles on an item. */
+const SETTLE = 140;
+/** Fraction of the remaining distance closed each frame. 1 = no smoothing. */
+const EASE = 0.12;
+
+const clamp = (v: number, lo: number, hi: number) =>
+  Math.min(hi, Math.max(lo, v));
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+
+type Stage = { w: number; h: number };
+
+const rad = (deg: number) => (deg * Math.PI) / 180;
+
+/** How far left the arc has carried something that has turned `drumDeg` off the
+    front. Zero at the front, so the piece being read stays centred. */
+const bowAt = (drumDeg: number, bow: number) =>
+  -bow * (1 - Math.cos(rad(drumDeg)));
+
+/** Both states in one chain: the ring terms fall away as `m` reaches the drum,
+    and the drum terms are still zero while the ring is up. The bow is applied
+    first, in the wheel's own plane, so it slides the card sideways rather than
+    turning with it - and perspective still shrinks it with distance. */
+function place(
+  ringDeg: number,
+  drumDeg: number,
+  ringR: number,
+  drumR: number,
+  bow: number,
+  m: number,
+) {
+  return (
+    `translateX(${m * bowAt(drumDeg, bow)}px)` +
+    ` rotateZ(${(1 - m) * ringDeg}deg) translateY(${-(1 - m) * ringR}px)` +
+    ` rotateX(${m * drumDeg}deg) translateZ(${m * drumR}px)`
+  );
+}
+
+export function WorksWheel({
+  items,
+  label = "Проекты",
+  action = "Открыть кейс",
+  className,
+  ...props
+}: WorksWheelProps) {
+  const stageRef = React.useRef<HTMLDivElement>(null);
+  const wheelRef = React.useRef<HTMLDivElement>(null);
+  const cardRefs = React.useRef<(HTMLElement | null)[]>([]);
+  const [open, setOpen] = React.useState(false);
+  const [menu, setMenu] = React.useState(false);
+
+  // The wheel's position, and where it is heading. Only `active` is state -
+  // everything else is written to the DOM, so turning the wheel is not a render.
+  const turn = React.useRef(0);
+  const target = React.useRef(0);
+  const [active, setActive] = React.useState(0);
+  const [stage, setStage] = React.useState<Stage>({ w: 0, h: 0 });
+
+  const count = items.length;
+  const last = Math.max(count - 1, 0);
+
+  // Read after mount, not during render: the server has no matchMedia, and
+  // branching on it inline is a hydration mismatch. Reduced motion drops the
+  // easing, so the wheel lands where it is put instead of gliding there.
+  const [reduced, setReduced] = React.useState(false);
+  React.useEffect(() => {
+    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const read = () => setReduced(query.matches);
+    read();
+    query.addEventListener("change", read);
+    return () => query.removeEventListener("change", read);
+  }, []);
+
+  React.useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const read = () => setStage({ w: el.clientWidth, h: el.clientHeight });
+    read();
+    const ro = new ResizeObserver(read);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const metrics = React.useMemo(() => {
+    const { w, h } = stage;
+    const cardW = Math.min(
+      h * CARD_H * CARD_RATIO,
+      w * (w < 840 ? 0.64 : CARD_MAX_W),
+    );
+    const cardH = cardW / CARD_RATIO;
+    const drumR = cardH * DRUM;
+    const ringR = Math.min(w * (w < 840 ? 0.38 : 0.225), h * 0.38);
+    // Shrink the ring's cards until the circle reads as a closed loop rather
+    // than beads on a wire, however many pieces the wheel is given.
+    const ringScale = count
+      ? clamp((((2 * Math.PI * ringR) / count) * 0.82) / (cardW || 1), 0.16, 1)
+      : 1;
+    return {
+      cardW,
+      cardH,
+      ringR,
+      ringScale,
+      drumR,
+      bow: cardH * BOW,
+      depth: cardH * LENS,
+    };
+  }, [stage, count]);
+
+  // One pass per frame: ease toward the target, then write every transform.
+  const [goal, setGoal] = React.useState(0);
+  const to = React.useCallback(
+    (next: number) => {
+      target.current = clamp(next, 0, count);
+      setGoal(target.current);
+    },
+    [count],
+  );
+  const step = React.useCallback(
+    (direction: number) => to(Math.round(target.current) + direction),
+    [to],
+  );
+  React.useEffect(() => {
+    if (!stage.h) return;
+    let frame = 0;
+    const { ringR, ringScale, drumR, bow } = metrics;
+    function draw() {
+      const gap = goal - turn.current;
+      turn.current =
+        reduced || Math.abs(gap) < 0.001 ? goal : turn.current + gap * EASE;
+      const m = clamp(turn.current, 0, 1),
+        pos = Math.max(0, turn.current - 1);
+      if (wheelRef.current)
+        wheelRef.current.style.transform = "translateZ(" + -m * drumR + "px)";
+      cardRefs.current.forEach((card, i) => {
+        if (!card) return;
+        const d = i - pos;
+        card.style.transform =
+          place((d * 360) / count, d * STEP, ringR, drumR, bow, m) +
+          " scale(" +
+          lerp(ringScale, 1, m) +
+          ")";
+        card.style.visibility =
+          m > 0.5 && Math.abs(d) > CULL ? "hidden" : "visible";
+        card.style.zIndex = String(Math.round(100 - Math.abs(d) * 2));
+      });
+      setActive(clamp(Math.round(pos), 0, last));
+      setOpen(m > 0.5);
+      if (turn.current !== goal) frame = requestAnimationFrame(draw);
+    }
+    draw();
+    return () => cancelAnimationFrame(frame);
+  }, [metrics, goal, count, reduced, last, stage.h]);
+  React.useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    let total = 0,
+      previous = 0,
+      lastStep = -Infinity;
+    function onWheel(e: WheelEvent) {
+      if (e.ctrlKey || !e.deltaY) return;
+      e.preventDefault();
+      const now = performance.now();
+      if (now - previous > SETTLE || Math.sign(total) !== Math.sign(e.deltaY))
+        total = 0;
+      previous = now;
+      total += e.deltaY * (e.deltaMode ? 25 : 1);
+      if (
+        now - lastStep >= 180 &&
+        Math.abs(total) >= (now - lastStep > 350 ? 36 : WHEEL_UNITS / 2)
+      ) {
+        step(Math.sign(total));
+        lastStep = now;
+        total = 0;
+      }
+    }
+    stage.addEventListener("wheel", onWheel, { passive: false });
+    return () => {
+      stage.removeEventListener("wheel", onWheel);
+    };
+  }, [step]);
+  const drag = React.useRef<{
+    y: number;
+    start: number;
+    moved: boolean;
+  } | null>(null);
+  const current = items[active];
+  function stop() {
+    const d = drag.current;
+    if (d?.moved) {
+      const delta = target.current - d.start;
+      to(d.start + Math.sign(delta) * Math.max(1, Math.round(Math.abs(delta))));
+    }
+    drag.current = null;
+  }
+  if (!current) return null;
+  return (
+    <section
+      className={"ww " + (open ? "ww-open " : "") + (className || "")}
+      aria-label={label}
+      {...props}
+      onKeyDown={(e) => {
+        if (e.key === "ArrowDown" || e.key === "ArrowRight") step(1);
+        else if (e.key === "ArrowUp" || e.key === "ArrowLeft") step(-1);
+        else if (e.key === "Escape" || e.key === "Home") {
+          setMenu(false);
+          to(0);
+        } else if (
+          e.key === "Enter" &&
+          e.target === stageRef.current &&
+          current.href
+        )
+          location.assign(current.href);
+        else return;
+        e.preventDefault();
+      }}
+    >
+      <div
+        ref={stageRef}
+        tabIndex={0}
+        className="ww-stage"
+        aria-label="Листайте колесом мыши, свайпом или стрелками"
+        style={{ perspective: metrics.depth + "px" }}
+        onPointerDown={(e) => {
+          if (e.button !== 0 || !e.isPrimary) return;
+          drag.current = {
+            y: e.clientY,
+            start: Math.round(target.current),
+            moved: false,
+          };
+        }}
+        onPointerMove={(e) => {
+          const d = drag.current;
+          if (!d || !e.isPrimary) return;
+          const delta = d.y - e.clientY;
+          if (Math.abs(delta) < 7 && !d.moved) return;
+          d.moved = true;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          to(d.start + delta / DRAG_UNITS);
+        }}
+        onPointerUp={stop}
+        onPointerCancel={stop}
+        onPointerLeave={() => {
+          if (!drag.current?.moved) drag.current = null;
+        }}
+      >
+        <div ref={wheelRef} className="ww-rotor">
+          {items.map((item, i) => (
+            <button
+              key={item.href}
+              className="ww-card"
+              tabIndex={-1}
+              aria-label={item.title}
+              ref={(node) => {
+                cardRefs.current[i] = node;
+              }}
+              style={{
+                width: metrics.cardW,
+                height: metrics.cardH,
+                marginLeft: -metrics.cardW / 2,
+                marginTop: -metrics.cardH / 2,
+              }}
+              onClick={() => {
+                if (open && active === i && item.href)
+                  location.assign(item.href);
+                else to(i + 1);
+              }}
+            >
+              <b>{item.title.slice(0, 2)}</b>
+              {item.image && (
+                <img
+                  draggable={false}
+                  alt=""
+                  src={item.image}
+                  onError={(e) => {
+                    e.currentTarget.hidden = true;
+                  }}
+                />
+              )}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="ww-info" aria-live="polite">
+        <small>
+          {current.working ? "В работе · " : ""}
+          {String(active + 1).padStart(2, "0")} / {count}
+        </small>
+        <h1>{current.title}</h1>
+        <a href={current.href}>
+          {action}
+          <ArrowUpRight size={16} />
+        </a>
+      </div>
+      <button
+        className="ww-toggle"
+        aria-expanded={menu}
+        onClick={() => setMenu(!menu)}
+      >
+        {menu ? <X /> : <List />} Список
+      </button>
+      <ol className={menu ? "ww-index show" : "ww-index"}>
+        {items.map((item, i) => (
+          <li key={item.href}>
+            {item.working !== items[i - 1]?.working && (
+              <small>{item.working ? "В работе" : "Все кейсы"}</small>
+            )}
+            <button
+              aria-current={i === active}
+              onClick={() => {
+                to(i + 1);
+                setMenu(false);
+              }}
+            >
+              {item.title}
+            </button>
+          </li>
+        ))}
+      </ol>
+      <div className="ww-controls">
+        <button aria-label="Вернуться к кольцу" onClick={() => to(0)}>
+          <RotateCcw />
+        </button>
+        <button
+          aria-label="Предыдущий проект"
+          disabled={goal === 0}
+          onClick={() => step(-1)}
+        >
+          <ArrowUp />
+        </button>
+        <button
+          aria-label="Следующий проект"
+          disabled={goal === count}
+          onClick={() => step(1)}
+        >
+          <ArrowDown />
+        </button>
+      </div>
+    </section>
+  );
+}
