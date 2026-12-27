@@ -70,10 +70,12 @@ const CULL = 1.6;
 /** How much of a wheel-notch or a dragged pixel counts as one item. */
 const WHEEL_UNITS = 360;
 const DRAG_UNITS = 195;
-/** Quiet time after the last wheel event before the wheel settles on an item. */
-const SETTLE = 140;
-/** Fraction of the remaining distance closed each frame. 1 = no smoothing. */
-const EASE = 0.12;
+const SETTLE = 160;
+const REVEAL_MS = 820;
+function smooth(t: number) {
+  const x = clamp(t, 0, 1);
+  return x * x * (3 - 2 * x);
+}
 
 const clamp = (v: number, lo: number, hi: number) =>
   Math.min(hi, Math.max(lo, v));
@@ -178,6 +180,8 @@ export function WorksWheel({
   }, [stage, count]);
 
   // One pass per frame: ease toward the target, then write every transform.
+  const focusIndex = React.useRef(0);
+  const infoRef = React.useRef<HTMLDivElement>(null);
   const [goal, setGoal] = React.useState(0);
   const to = React.useCallback(
     (next: number) => {
@@ -194,29 +198,85 @@ export function WorksWheel({
     if (!stage.h) return;
     let frame = 0;
     const { ringR, ringScale, drumR, bow } = metrics;
+    const from = turn.current;
+    const ringChange = Math.abs(Math.min(1, goal) - Math.min(1, from));
+    if (from === 0) focusIndex.current = Math.max(0, Math.round(goal) - 1);
+    if (from >= 1) focusIndex.current = Math.round(from) - 1;
+    const focus = focusIndex.current;
+    const duration =
+      reduced || drag.current?.moved
+        ? 0
+        : ringChange
+          ? REVEAL_MS * Math.sqrt(ringChange)
+          : 360;
+    const start = performance.now();
     function draw() {
-      const gap = goal - turn.current;
-      turn.current =
-        reduced || Math.abs(gap) < 0.001 ? goal : turn.current + gap * EASE;
-      const m = clamp(turn.current, 0, 1),
-        pos = Math.max(0, turn.current - 1);
+      const progress = duration
+        ? clamp((performance.now() - start) / duration, 0, 1)
+        : 1;
+      const ease = ringChange ? smooth(progress) : 1 - (1 - progress) ** 3;
+
+      const m = lerp(Math.min(from, 1), Math.min(goal, 1), ease);
+      const origin = from < 1 ? focus : from - 1;
+      const dest = goal < 1 ? focus : goal - 1;
+      const pos = lerp(origin, dest, ease);
+      turn.current = progress === 1 ? goal : m < 1 ? m : 1 + pos;
+      const offset = stage.w < 840 ? -72 * m : 0;
       if (wheelRef.current)
-        wheelRef.current.style.transform = "translateZ(" + -m * drumR + "px)";
+        wheelRef.current.style.transform =
+          "translateY(" + offset + "px) translateZ(" + -m * drumR + "px)";
+      if (infoRef.current) {
+        const alpha = 1 - smooth(m / 0.35) + smooth((m - 0.56) / 0.44);
+        infoRef.current.style.opacity = String(alpha);
+        infoRef.current.style.translate =
+          "0 " + (m < 0.5 ? -1 : 1) * 14 * (1 - alpha) + "px";
+      }
       cardRefs.current.forEach((card, i) => {
         if (!card) return;
         const d = i - pos;
-        card.style.transform =
-          place((d * 360) / count, d * STEP, ringR, drumR, bow, m) +
-          " scale(" +
-          lerp(ringScale, 1, m) +
-          ")";
-        card.style.visibility =
-          m > 0.5 && Math.abs(d) > CULL ? "hidden" : "visible";
+        const angle = (i * 360) / count;
+        // Keep the outer logos tangent to the ring until they have faded out.
+        const leaving = i !== focus && m < 0.55;
+        const fade = smooth((m - 0.06 - 0.08 * Math.sin(rad(angle))) / 0.42);
+        const opacity = leaving
+          ? 1 - fade
+          : i === focus && m < 0.55
+            ? 1
+            : (i === focus ? 1 : smooth((m - 0.55) / 0.45)) *
+              (1 - smooth((Math.abs(d) - 1) / (CULL - 1)));
+        card.style.opacity = String(opacity);
+        card.style.visibility = opacity > 0 ? "visible" : "hidden";
+        if (leaving) {
+          card.style.transform =
+            "translateZ(" +
+            m * drumR +
+            "px) rotateZ(" +
+            (angle + 18 * m) +
+            "deg) translateY(" +
+            -ringR * (1 + 0.55 * m) +
+            "px) scale(" +
+            ringScale * (1 - 0.24 * fade) +
+            ")";
+        } else {
+          const reveal = i === focus ? m : 1;
+          card.style.transform =
+            place(
+              angle > 180 ? angle - 360 : angle,
+              d * STEP,
+              ringR,
+              drumR,
+              bow,
+              reveal,
+            ) +
+            " scale(" +
+            lerp(ringScale, 1, reveal) +
+            ")";
+        }
         card.style.zIndex = String(Math.round(100 - Math.abs(d) * 2));
       });
-      setActive(clamp(Math.round(pos), 0, last));
+      setActive(m < 0.4 && goal === 0 ? 0 : clamp(Math.round(pos), 0, last));
       setOpen(m > 0.5);
-      if (turn.current !== goal) frame = requestAnimationFrame(draw);
+      if (progress < 1) frame = requestAnimationFrame(draw);
     }
     draw();
     return () => cancelAnimationFrame(frame);
@@ -224,6 +284,7 @@ export function WorksWheel({
   React.useEffect(() => {
     const stage = stageRef.current;
     if (!stage) return;
+    let opening = false;
     let total = 0,
       previous = 0,
       lastStep = -Infinity;
@@ -231,6 +292,15 @@ export function WorksWheel({
       if (e.ctrlKey || !e.deltaY) return;
       e.preventDefault();
       const now = performance.now();
+      if (
+        opening &&
+        (now - lastStep < REVEAL_MS || now - previous < SETTLE) &&
+        e.deltaY > 0
+      ) {
+        previous = now;
+        return;
+      }
+      opening = false;
       if (now - previous > SETTLE || Math.sign(total) !== Math.sign(e.deltaY))
         total = 0;
       previous = now;
@@ -239,6 +309,7 @@ export function WorksWheel({
         now - lastStep >= 180 &&
         Math.abs(total) >= (now - lastStep > 350 ? 36 : WHEEL_UNITS / 2)
       ) {
+        opening = !reduced && target.current === 0 && total > 0;
         step(Math.sign(total));
         lastStep = now;
         total = 0;
@@ -248,7 +319,7 @@ export function WorksWheel({
     return () => {
       stage.removeEventListener("wheel", onWheel);
     };
-  }, [step]);
+  }, [step, reduced]);
   const drag = React.useRef<{
     y: number;
     start: number;
@@ -259,7 +330,12 @@ export function WorksWheel({
     const d = drag.current;
     if (d?.moved) {
       const delta = target.current - d.start;
-      to(d.start + Math.sign(delta) * Math.max(1, Math.round(Math.abs(delta))));
+      if (d.start === 0) {
+        to(delta > 0.12 ? 1 : 0);
+      } else
+        to(
+          d.start + Math.sign(delta) * Math.max(1, Math.round(Math.abs(delta))),
+        );
     }
     drag.current = null;
   }
@@ -306,7 +382,11 @@ export function WorksWheel({
           if (Math.abs(delta) < 7 && !d.moved) return;
           d.moved = true;
           e.currentTarget.setPointerCapture(e.pointerId);
-          to(d.start + delta / DRAG_UNITS);
+          to(
+            d.start === 0
+              ? clamp(delta / 320, 0, 0.98)
+              : d.start + delta / DRAG_UNITS,
+          );
         }}
         onPointerUp={stop}
         onPointerCancel={stop}
@@ -351,7 +431,7 @@ export function WorksWheel({
           ))}
         </div>
       </div>
-      <div className="ww-info" aria-live="polite">
+      <div ref={infoRef} className="ww-info" aria-live="polite">
         <small>
           {current.working ? "В работе · " : ""}
           {String(active + 1).padStart(2, "0")} / {count}

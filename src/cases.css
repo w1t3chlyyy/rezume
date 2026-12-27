@@ -375,10 +375,7 @@ body:has(.design dialog[open]) {
     text-align: center;
     background: linear-gradient(transparent, #000 30%);
   }
-  .ww-open .ww-stage {
-    bottom: 145px;
-    mask-image: linear-gradient(transparent, #000 18% 80%, transparent);
-  }
+
   .ww-controls {
     bottom: 18px;
     left: 50%;
