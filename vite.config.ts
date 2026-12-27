@@ -27,6 +27,7 @@ export default defineConfig(() => {
     },
     server: {
       host: '0.0.0.0',
+      proxy: { '/api/portfolio': {target:'https://hustlify-cases1.vercel.app', changeOrigin:true} },
       port: 3000,
       allowedHosts: true,
       // HMR is disabled in AI Studio via DISABLE_HMR env var.

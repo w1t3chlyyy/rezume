@@ -1,0 +1,329 @@
+.folio {
+  --blue: #285aff;
+  --display: Unbounded, Arial, sans-serif;
+  background: black;
+  color: #f7f7f7;
+  min-height: 100svh;
+  padding: 24px 5vw 0;
+  font:
+    500 16px/1.5 Montserrat,
+    Arial,
+    sans-serif;
+  overflow-wrap: anywhere;
+}
+.folio > * {
+  max-width: 1560px;
+  margin-inline: auto;
+}
+.folio
+  :is(nav, footer, .folio-title, .folio-toolbar, .folio-caption, .folio-about) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.folio nav {
+  margin-bottom: clamp(60px, 7vw, 125px);
+  font-size: 14px;
+}
+.folio nav a,
+.folio footer a,
+.folio h2,
+.folio-cta,
+.folio-status,
+.folio-load {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.folio nav a:last-child,
+.folio-cta {
+  border-radius: 60px;
+  padding: 13px 24px;
+  background: white;
+  color: black;
+  transition: 0.25s;
+}
+.folio :is(nav a:last-child, .folio-cta):hover {
+  background: var(--blue);
+  color: white;
+}
+.folio a:focus-visible,
+.folio button:focus-visible {
+  outline: 3px solid #6387ff;
+  outline-offset: 4px;
+}
+.folio .folio-title {
+  justify-content: flex-start;
+  align-items: flex-start;
+  gap: 3vw;
+  padding-bottom: 6vw;
+}
+.folio h1,
+.folio h2,
+.folio h3,
+.folio footer a:first-child {
+  font-family: var(--display);
+  line-height: 1.12;
+  font-weight: 500;
+  letter-spacing: -0.055em;
+}
+.folio h1 {
+  font-size: min(13.2vw, 229px);
+  line-height: 1.05;
+  letter-spacing: -0.059em;
+}
+.folio h1 span,
+.folio-title sup {
+  color: var(--blue);
+}
+.folio-title sup {
+  top: 0;
+  margin-top: 1.5vw;
+  font: 500 clamp(17px, 2.5vw, 48px) var(--display);
+  letter-spacing: -0.06em;
+}
+.folio section {
+  border-top: 1px solid #353535;
+  padding-top: 28px;
+}
+.folio h2 {
+  font-size: clamp(23px, 3vw, 54px);
+  gap: 16px;
+}
+.folio h2 small {
+  font:
+    500 14px Montserrat,
+    sans-serif;
+  letter-spacing: 0;
+  color: #a6a6a6;
+  align-self: flex-start;
+}
+.folio i {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--blue);
+  box-shadow: 0 0 18px #265aff;
+}
+.folio-current {
+  margin-bottom: 8vw;
+}
+.folio-toolbar label {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  background: #151515;
+  border-radius: 40px;
+  padding: 14px 20px;
+  color: #aaa;
+  font-size: 14px;
+}
+.folio-toolbar input {
+  width: 155px;
+  outline: none;
+  color: white;
+  min-width: 0;
+}
+.folio-toolbar label:focus-within {
+  box-shadow: 0 0 0 2px var(--blue);
+}
+.folio button {
+  cursor: pointer;
+}
+.folio-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5vw 2vw;
+  margin-top: 36px;
+}
+.folio-cover {
+  display: grid;
+  place-items: center;
+  position: relative;
+  aspect-ratio: 4/3;
+  overflow: hidden;
+  border-radius: clamp(18px, 2vw, 38px);
+  background: linear-gradient(145deg, #3863ff, #001570);
+  isolation: isolate;
+}
+.folio-cover img {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  object-fit: cover;
+  transition: transform 0.65s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.folio-cover strong {
+  font: 500 3vw var(--display);
+}
+.folio-cover span {
+  position: absolute;
+  top: 5%;
+  right: 4%;
+  background: #0909099c;
+  backdrop-filter: blur(14px);
+  border: 1px solid #ffffff40;
+  padding: 12px;
+  border-radius: 50%;
+  transition: 0.3s;
+}
+.folio-grid a:hover .folio-cover img {
+  transform: scale(1.04);
+}
+.folio-grid a:hover span {
+  background: var(--blue);
+  transform: rotate(45deg);
+}
+.folio .folio-caption {
+  margin: 20px 4px 0;
+  align-items: baseline;
+}
+.folio h3 {
+  font-size: clamp(19px, 1.85vw, 35px);
+}
+.folio-caption p {
+  font-size: 14px;
+  color: #aaa;
+  text-align: right;
+  max-width: 44%;
+}
+.folio footer {
+  border-top: 1px solid #353535;
+  margin-top: 10vw;
+  padding: 5vw 0 7vw;
+}
+.folio footer a:first-child {
+  font-size: clamp(20px, 4vw, 70px);
+}
+.folio footer a:first-child svg,
+.folio-next svg {
+  color: var(--blue);
+  width: 1.15em;
+  height: 1.15em;
+}
+.folio-detail h1 {
+  font-size: clamp(42px, 8vw, 142px);
+  letter-spacing: -0.065em;
+}
+.folio-status {
+  color: #abb9ff;
+  margin-bottom: 16px;
+}
+.folio .folio-about {
+  margin: 42px 0 60px;
+  align-items: flex-start;
+}
+.folio-about p {
+  white-space: pre-line;
+  max-width: 780px;
+  font-size: clamp(16px, 1.35vw, 23px);
+  line-height: 1.65;
+  color: #ddd;
+}
+.folio-cta {
+  flex-shrink: 0;
+}
+.folio-shot {
+  display: block;
+  cursor: zoom-in;
+  margin: 24px auto;
+  max-width: 1150px;
+}
+.folio-shot img {
+  width: 100%;
+  border-radius: 20px;
+}
+.folio-next {
+  display: block;
+  margin-top: 72px;
+}
+.folio-next small {
+  display: block;
+  color: #aaa;
+  margin-bottom: 16px;
+}
+@media (max-width: 760px) {
+  .folio {
+    padding: 18px 4.5vw 0;
+  }
+  .folio nav {
+    font-size: 12px;
+    gap: 6px;
+  }
+  .folio nav a {
+    gap: 4px;
+  }
+  .folio nav a:last-child {
+    padding: 10px 12px;
+  }
+  .folio nav a:last-child svg {
+    display: none;
+  }
+  .folio .folio-title {
+    padding-bottom: 50px;
+    gap: 2vw;
+  }
+  .folio h1 {
+    font-size: 12.7vw;
+  }
+  .folio h2 {
+    gap: 9px;
+  }
+  .folio-grid {
+    grid-template-columns: 1fr;
+    gap: 40px;
+    margin-top: 24px;
+  }
+  .folio .folio-caption {
+    margin: 15px 0 0;
+    display: block;
+  }
+  .folio-caption p {
+    margin-top: 6px;
+    max-width: none;
+    text-align: left;
+  }
+  .folio-cover span {
+    padding: 9px;
+  }
+  .folio-cover svg {
+    width: 19px;
+    height: 19px;
+  }
+  .folio .folio-toolbar,
+  .folio .folio-about {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .folio .folio-about {
+    margin: 24px 0 36px;
+    gap: 24px;
+  }
+  .folio-cta {
+    align-self: flex-start;
+  }
+  .folio-toolbar input {
+    flex: 1;
+    font-size: 16px;
+  }
+  .folio-current {
+    margin-bottom: 56px;
+  }
+  .folio footer {
+    font-size: 12px;
+    margin-top: 72px;
+    padding: 36px 0;
+    gap: 6px;
+  }
+  .folio footer a:first-child {
+    font-size: 4.6vw;
+    gap: 4px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .folio * {
+    transition: none !important;
+  }
+}

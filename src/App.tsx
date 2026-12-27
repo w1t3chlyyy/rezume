@@ -593,9 +593,7 @@ export default function App() {
             <div className="archive-actions">
               <a
                 className="archive-button archive-button-primary"
-                href="https://hustlify-cases1.vercel.app/cases"
-                target="_blank"
-                rel="noopener noreferrer"
+                href="/cases"
               >
                 Все кейсы <span aria-hidden="true">↗</span>
               </a>

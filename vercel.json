@@ -1,5 +1,8 @@
 {
   "rewrites": [
+    { "source": "/api/portfolio", "destination": "https://hustlify-cases1.vercel.app/api/portfolio" },
+    { "source": "/cases", "destination": "/index.html" },
+    { "source": "/cases/:slug", "destination": "/index.html" },
     { "source": "/blender", "destination": "/blender.html" }
   ]
 }
