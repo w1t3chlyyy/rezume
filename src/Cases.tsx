@@ -1,7 +1,13 @@
 import { WorksWheel } from "./components/ui/works-wheel";
 import edits from "./caseCopy.json";
 import { useState, useEffect, useRef } from "react";
-import { ArrowUpRight, ArrowLeft, ArrowRight, X } from "lucide-react";
+import {
+  ArrowUpRight,
+  ArrowLeft,
+  ArrowRight,
+  Maximize2,
+  X,
+} from "lucide-react";
 import "./cases.css";
 
 type Project = {
@@ -53,44 +59,85 @@ function Gallery({ item }: { item: Project }) {
     ),
   ];
   const dialog = useRef<HTMLDialogElement>(null);
-  const start = useRef(0);
+  const start = useRef<{ x: number; y: number } | null>(null);
   const [i, set] = useState(0);
-  if (!pictures.length) return null;
-  const move = (by: number) =>
-    set((n) => (n + by + pictures.length) % pictures.length);
-  return (
-    <section className="design">
-      <h2>
-        Дизайн <small>{label(pictures.length)}</small>
-      </h2>
-      <div className="shots">
-        {pictures.map((src, n) => (
-          <button
-            key={src}
-            onClick={() => {
-              set(n);
-              dialog.current?.showModal();
-            }}
-          >
-            <img
-              src={src}
-              alt={item.title + " — макет " + (n + 1)}
-              loading={n < 2 ? "eager" : "lazy"}
-            />
-            <span>
-              <ArrowUpRight />
-            </span>
-          </button>
-        ))}
+  const count = pictures.length;
+  const nextPhoto = count > 1 ? pictures[(i + 1) % count] : undefined;
+  const move = (by: number) => set((n) => (n + by + count) % count);
+  useEffect(() => {
+    if (count < 2) return;
+    const key = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+        e.preventDefault();
+        set((n) => (n + (e.key === "ArrowRight" ? 1 : -1) + count) % count);
+      }
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [count]);
+  useEffect(() => {
+    if (nextPhoto) new Image().src = nextPhoto;
+  }, [nextPhoto]);
+  if (!count)
+    return item.cover_image ? (
+      <img className="case-logo" src={item.cover_image} alt={item.title} />
+    ) : null;
+  const controls =
+    count > 1 ? (
+      <div className="slide-controls">
+        <button aria-label="Предыдущий макет" onClick={() => move(-1)}>
+          <ArrowLeft />
+        </button>
+        <span aria-live="polite">
+          <b>{label(i + 1)}</b> / {label(count)}
+        </span>
+        <button aria-label="Следующий макет" onClick={() => move(1)}>
+          <ArrowRight />
+        </button>
       </div>
-      <dialog
-        ref={dialog}
-        aria-label="Галерея дизайна"
-        onKeyDown={(e) => {
-          if (e.key === "ArrowRight") move(1);
-          if (e.key === "ArrowLeft") move(-1);
-        }}
+    ) : null;
+  const photo = (
+    <img
+      width={960}
+      height={1280}
+      src={pictures[i]}
+      draggable={false}
+      alt={item.title + " — макет " + (i + 1)}
+      onTouchStart={(e) => {
+        const p = e.touches[0];
+        start.current =
+          e.touches.length === 1 ? { x: p.clientX, y: p.clientY } : null;
+      }}
+      onTouchEnd={(e) => {
+        if (!start.current) return;
+        const dx = start.current.x - e.changedTouches[0].clientX;
+        const dy = start.current.y - e.changedTouches[0].clientY;
+        start.current = null;
+        if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy))
+          move(Math.sign(dx));
+      }}
+    />
+  );
+  return (
+    <div className="design" role="region" aria-label="Галерея дизайна">
+      <button
+        className="case-photo"
+        aria-label="Развернуть макет"
+        onClick={() => dialog.current?.showModal()}
       >
+        {photo}
+      </button>
+      <div className="case-tools">
+        {controls}
+        <button
+          aria-label="На весь экран"
+          onClick={() => dialog.current?.showModal()}
+        >
+          <Maximize2 size={18} />
+        </button>
+      </div>
+      <dialog ref={dialog} aria-label="Галерея на весь экран">
         <div className="viewer">
           <a href={pictures[i]} target="_blank" rel="noopener noreferrer">
             Оригинал ↗
@@ -98,72 +145,61 @@ function Gallery({ item }: { item: Project }) {
           <button aria-label="Закрыть" onClick={() => dialog.current?.close()}>
             <X />
           </button>
-          <img
-            src={pictures[i]}
-            alt={item.title + " — макет " + (i + 1)}
-            onTouchStart={(e) => (start.current = e.touches[0].clientX)}
-            onTouchEnd={(e) => {
-              const dx = start.current - e.changedTouches[0].clientX;
-              if (Math.abs(dx) > 50) move(Math.sign(dx));
-            }}
-          />
-          <div>
-            {pictures.length > 1 && (
-              <button aria-label="Предыдущий макет" onClick={() => move(-1)}>
-                <ArrowLeft />
-              </button>
-            )}
-            <span aria-live="polite">
-              {i + 1} / {pictures.length}
-            </span>
-            {pictures.length > 1 && (
-              <button aria-label="Следующий макет" onClick={() => move(1)}>
-                <ArrowRight />
-              </button>
-            )}
-          </div>
+          {photo}
+          {controls}
         </div>
       </dialog>
-    </section>
+    </div>
   );
 }
 function Details({ item, next }: { item: Project; next: Project }) {
   const url = external(item.project_url);
-  // Let later Telegram edits take precedence over the original imported copy.
   const edit = edits[item.slug as keyof typeof edits];
   const description =
     edit?.original === item.description ? edit.edited : item.description;
+  const [title, kind] = item.title.split(" | ");
   return (
-    <article className="folio-detail">
-      <div className="folio-status">
-        {[item.working ? "В работе" : "", item.subtitle, ...item.tags]
-          .filter(Boolean)
-          .join(" / ")}
-      </div>
-      <h1>{item.title}</h1>
-      <div className="folio-about">
-        <p>{description}</p>
-        {url && (
-          <a
-            className="folio-cta"
-            href={url}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Посмотреть проект <ArrowUpRight size={18} />
-          </a>
-        )}
-      </div>
-      <Gallery item={item} />
+    <>
+      <article className="folio-detail">
+        <header>
+          <div className="case-category">
+            <i />
+            {[
+              item.working ? "В работе" : "",
+              item.subtitle ||
+                kind ||
+                (item.slug === "maison-dor" ? "Ресторан" : ""),
+              ...item.tags.filter((tag) => tag !== kind),
+            ]
+              .filter(Boolean)
+              .join(" / ")}
+          </div>
+          <h1>{title}</h1>
+        </header>
+        <Gallery item={item} />
+        <div className="case-text">
+          <p>{description}</p>
+          {url && (
+            <a
+              className="folio-cta"
+              href={url}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Посмотреть проект <ArrowUpRight size={19} />
+            </a>
+          )}
+        </div>
+      </article>
       {next !== item && (
         <a className="folio-next" href={path(next)}>
-          <small>Следующий проект</small>
+          <small>Следующий кейс</small>
           <h2>
-            {next.title} <ArrowRight />
+            {next.title.split(" | ")[0]} <ArrowRight />
           </h2>
         </a>
       )}
-    </article>
+    </>
   );
 }
 export default function Cases() {
@@ -191,7 +227,7 @@ export default function Cases() {
   }, []);
   const index = items?.findIndex((p) => p.slug === slug) ?? -1;
   return (
-    <main className={slug ? "folio" : "folio folio-wheel"}>
+    <main className={slug ? "folio case-page" : "folio folio-wheel"}>
       <nav>
         <a href="/">benai timur</a>
         <a href={slug ? "/cases" : "/#solutions"}>
